@@ -1,0 +1,22 @@
+[Unit]
+Description=rx2-tap — RX2 Pro API (Rust, HTTP-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rx2api
+Group=rx2api
+EnvironmentFile=/etc/rx2api.env
+ExecStart=/opt/rx2api/rx2api-rs
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

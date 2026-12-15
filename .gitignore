@@ -1,0 +1,19 @@
+# secrets — never commit real env files
+.env
+*.env
+!*.env.example
+probe/secrets*
+legacy/python/probe/secrets*
+capture/
+
+# build artifacts — binaries ship as GitHub Release assets only
+target/
+rx2api-rs/target/
+*.zip
+*.log
+
+# python
+__pycache__/
+*.pyc
+
+.DS_Store
