@@ -1,151 +1,277 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 392" width="920" height="392" role="img" aria-label="rx2-tap architecture: manual WebUI versus self-hosted API">
-  <title>rx2-tap architecture</title>
-  <desc>Top: manual browser login to the Tenda WebUI cannot automate. Bottom: apps call the rx2-tap service, which logs in once and polls the stock RX2 Pro over encrypted deviceList requests.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" width="920" height="400" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">rx2-tap architecture: self-hosted HTTP API vs manual router WebUI</title>
+  <desc id="arch-desc">Animated comparison showing manual browser-based control of the Tenda RX2 Pro WebUI versus automated control through the self-hosted rx2-tap Rust HTTP API with single-flight MD5 login, AES-128-CBC polling, and in-memory caching.</desc>
+
+  <style>
+    :root {
+      --bg: #0B1120;
+      --frame-stroke: #1E293B;
+      --lane-old-bg: #111827;
+      --lane-old-stroke: #334155;
+      --lane-new-bg: #0D172A;
+      --lane-new-stroke: #0E7490;
+      --card-bg: #152033;
+      --card-stroke: #334155;
+      --card-old-bg: #141C2B;
+      --card-old-stroke: #334155;
+      --core-bg: #101E36;
+      --core-stroke: #22D3EE;
+      --chip-bg: #17253B;
+      --chip-stroke: #253652;
+      --text-main: #F1F5F9;
+      --text-sub: #94A3B8;
+      --text-muted: #64748B;
+      --cyan: #22D3EE;
+      --orange: #F97316;
+      --rose: #FB7185;
+      --green: #34D399;
+      --pill-bg: #0F172A;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F8FAFC;
+        --frame-stroke: #E2E8F0;
+        --lane-old-bg: #F1F5F9;
+        --lane-old-stroke: #CBD5E1;
+        --lane-new-bg: #ECFEFF;
+        --lane-new-stroke: #67E8F9;
+        --card-bg: #FFFFFF;
+        --card-stroke: #CBD5E1;
+        --card-old-bg: #F8FAFC;
+        --card-old-stroke: #CBD5E1;
+        --core-bg: #FFFFFF;
+        --core-stroke: #0891B2;
+        --chip-bg: #F1F5F9;
+        --chip-stroke: #E2E8F0;
+        --text-main: #0F172A;
+        --text-sub: #475569;
+        --text-muted: #64748B;
+        --cyan: #0891B2;
+        --orange: #EA580C;
+        --rose: #E11D48;
+        --green: #059669;
+        --pill-bg: #E2E8F0;
+      }
+    }
+
+    .font-sans {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .flow-right {
+      stroke-dasharray: 6 10;
+      animation: dashRight 1.1s linear infinite;
+    }
+    .flow-left {
+      stroke-dasharray: 6 10;
+      animation: dashLeft 1.1s linear infinite;
+    }
+    .pulse-live {
+      animation: livePulse 1.8s ease-in-out infinite;
+    }
+    .packet-app {
+      animation: moveApp 2.2s linear infinite;
+    }
+    .packet-app-2 {
+      animation: moveApp 2.2s linear infinite 1.1s;
+    }
+    .packet-login {
+      animation: moveRouterRight 2.6s linear infinite;
+    }
+    .packet-data {
+      animation: moveRouterLeft 2.6s linear infinite 0.9s;
+    }
+
+    @keyframes dashRight {
+      from { stroke-dashoffset: 32; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes dashLeft {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 32; }
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    @keyframes moveApp {
+      0% { transform: translateX(0px); opacity: 0; }
+      12% { opacity: 1; }
+      88% { opacity: 1; }
+      100% { transform: translateX(104px); opacity: 0; }
+    }
+    @keyframes moveRouterRight {
+      0% { transform: translateX(0px); opacity: 0; }
+      14% { opacity: 1; }
+      86% { opacity: 1; }
+      100% { transform: translateX(108px); opacity: 0; }
+    }
+    @keyframes moveRouterLeft {
+      0% { transform: translateX(108px); opacity: 0; }
+      14% { opacity: 1; }
+      86% { opacity: 1; }
+      100% { transform: translateX(0px); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flow-right, .flow-left, .pulse-live,
+      .packet-app, .packet-app-2, .packet-login, .packet-data {
+        animation: none;
+      }
+      .packet-app, .packet-app-2, .packet-login, .packet-data {
+        opacity: 0;
+      }
+    }
+  </style>
+
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0D1626"/>
-      <stop offset="1" stop-color="#0A111E"/>
+    <radialGradient id="coreHalo" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="badgeOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#EA580C"/>
     </linearGradient>
-    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#16233B"/>
-      <stop offset="1" stop-color="#111C30"/>
-    </linearGradient>
-    <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#22D3EE"/>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#22D3EE"/>
     </marker>
-    <marker id="arrO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#F97316"/>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#F97316"/>
     </marker>
-    <marker id="arrM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#FB7185"/>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#64748B"/>
     </marker>
-    <style>
-      .t{font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
-      .lane{font-size:15px;font-weight:700;letter-spacing:1.6px}
-      .bt{font-size:17px;font-weight:700;fill:#E6EDF7}
-      .bs{font-size:13.5px;fill:#94A3B8}
-      .lbl{font-size:12.5px;fill:#94A3B8}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-      @keyframes dash{to{stroke-dashoffset:-24}}
-      .flow{stroke-dasharray:7 5;animation:dash 1.1s linear infinite}
-      @media (prefers-reduced-motion: reduce){.flow{animation:none}}
-    </style>
   </defs>
 
-  <rect x="2" y="2" width="916" height="388" rx="22" fill="url(#bg)" stroke="#1E293B" stroke-width="2"/>
+  <!-- Outer frame -->
+  <rect x="8" y="8" width="904" height="384" rx="18" fill="var(--bg)" stroke="var(--frame-stroke)" stroke-width="1.5"/>
 
-  <!-- ============ TOP LANE: manual ============ -->
-  <rect x="18" y="16" width="884" height="118" rx="16" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="7 6"/>
-  <circle cx="40" cy="42" r="6" fill="#FB7185"/>
-  <text x="56" y="48" class="t lane" fill="#FB7185">MANUAL WEBUI (BEFORE)</text>
-  <text x="902" y="48" text-anchor="end" class="t" font-size="14" font-weight="600" fill="#FB7185">Manual login · Clicks only · Cannot automate</text>
+  <!-- ================= TOP LANE: MANUAL WEBUI ================= -->
+  <rect x="28" y="26" width="864" height="106" rx="12" fill="var(--lane-old-bg)" stroke="var(--lane-old-stroke)" stroke-width="1" stroke-dasharray="5 5"/>
+  <circle cx="48" cy="45" r="4.5" fill="var(--rose)"/>
+  <text x="60" y="49" class="font-sans" font-size="11" font-weight="700" letter-spacing="0.08em" fill="var(--text-muted)">MANUAL WEBUI (BEFORE)</text>
+  <text x="874" y="49" text-anchor="end" class="font-sans" font-size="11" font-weight="600" fill="var(--rose)">Manual login · Clicks only · Cannot automate</text>
 
-  <g>
-    <rect x="32" y="64" width="200" height="52" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <text x="132" y="88" text-anchor="middle" class="t bt">You (Browser)</text>
-    <text x="132" y="107" text-anchor="middle" class="t bs">Open 192.168.0.1</text>
-  </g>
-  <line x1="240" y1="90" x2="344" y2="90" stroke="#FB7185" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrM)"/>
-  <text x="292" y="80" text-anchor="middle" class="t lbl">Type password</text>
+  <!-- Old Node 1: Browser -->
+  <rect x="52" y="64" width="190" height="50" rx="10" fill="var(--card-old-bg)" stroke="var(--card-old-stroke)" stroke-width="1.2"/>
+  <text x="147" y="86" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="var(--text-sub)">You (Web Browser)</text>
+  <text x="147" y="103" text-anchor="middle" class="font-mono" font-size="10.5" fill="var(--text-muted)">Open 192.168.0.1</text>
 
-  <g>
-    <rect x="352" y="64" width="200" height="52" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <text x="452" y="88" text-anchor="middle" class="t bt">Tenda WebUI Menus</text>
-    <text x="452" y="107" text-anchor="middle" class="t bs">Click pages manually</text>
-  </g>
-  <line x1="560" y1="90" x2="606" y2="90" stroke="#FB7185" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrM)"/>
-  <g>
-    <rect x="614" y="78" width="72" height="24" rx="12" fill="#3F1D2B" stroke="#FB7185" stroke-width="1.5"/>
-    <text x="650" y="95" text-anchor="middle" class="t" font-size="12" font-weight="700" fill="#FDA4AF">NO API</text>
-  </g>
+  <!-- Old Arrow 1 -->
+  <line x1="248" y1="89" x2="366" y2="89" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 5" marker-end="url(#arrowMuted)"/>
+  <text x="307" y="80" text-anchor="middle" class="font-sans" font-size="10" fill="var(--text-muted)">Type password</text>
 
-  <g>
-    <rect x="694" y="64" width="196" height="52" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <text x="792" y="88" text-anchor="middle" class="t bt">Tenda RX2 Pro</text>
-    <text x="792" y="107" text-anchor="middle" class="t bs">Every tab hits router</text>
-  </g>
+  <!-- Old Node 2: WebUI Menus -->
+  <rect x="374" y="64" width="174" height="50" rx="10" fill="var(--card-old-bg)" stroke="var(--card-old-stroke)" stroke-width="1.2"/>
+  <text x="461" y="86" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="var(--text-sub)">Tenda WebUI Menus</text>
+  <text x="461" y="103" text-anchor="middle" class="font-sans" font-size="10.5" fill="var(--text-muted)">Click pages manually</text>
 
-  <!-- ============ BOTTOM LANE: rx2-tap ============ -->
-  <rect x="18" y="152" width="884" height="224" rx="16" fill="none" stroke="#22D3EE" stroke-width="2"/>
-  <circle cx="40" cy="178" r="6" fill="#34D399"/>
-  <text x="56" y="184" class="t lane" fill="#34D399">SELF-HOSTED API · RX2-TAP (RECOMMENDED)</text>
-  <text x="876" y="184" text-anchor="end" class="t" font-size="12.5" font-weight="600" fill="#E6EDF7">REST JSON · Cached · Single-flight auth</text>
+  <!-- Old Arrow 2 -->
+  <line x1="554" y1="89" x2="674" y2="89" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 5" marker-end="url(#arrowMuted)"/>
+  <rect x="582" y="80" width="60" height="18" rx="9" fill="var(--bg)" stroke="var(--rose)" stroke-opacity="0.65" stroke-width="1"/>
+  <text x="612" y="92.5" text-anchor="middle" class="font-sans" font-size="9.5" font-weight="700" fill="var(--rose)">NO API</text>
 
-  <!-- client cards -->
-  <g>
-    <rect x="40" y="204" width="224" height="48" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <circle cx="62" cy="228" r="5" fill="#22D3EE"/>
-    <text x="78" y="225" class="t bt">Home Assistant</text>
-    <text x="78" y="244" class="t bs">Sensors &amp; reboot button</text>
-  </g>
-  <g>
-    <rect x="40" y="264" width="224" height="48" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <circle cx="62" cy="288" r="5" fill="#F97316"/>
-    <text x="78" y="285" class="t bt">Scripts / curl / Cron</text>
-    <text x="78" y="304" class="t bs mono">GET /clients · /restart</text>
-  </g>
-  <g>
-    <rect x="40" y="324" width="224" height="48" rx="12" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <circle cx="62" cy="348" r="5" fill="#34D399"/>
-    <text x="78" y="345" class="t bt">Dashboards &amp; Bots</text>
-    <text x="78" y="364" class="t bs">LAN speeds &amp; Wi-Fi list</text>
-  </g>
+  <!-- Old Node 3: Router -->
+  <rect x="682" y="64" width="188" height="50" rx="10" fill="var(--card-old-bg)" stroke="var(--card-old-stroke)" stroke-width="1.2"/>
+  <text x="776" y="86" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="var(--text-sub)">Tenda RX2 Pro</text>
+  <text x="776" y="103" text-anchor="middle" class="font-sans" font-size="10.5" fill="var(--text-muted)">Every tab hits router</text>
 
-  <!-- client -> service flows -->
-  <path d="M272 228 C320 228 336 252 392 264" fill="none" stroke="#22D3EE" stroke-width="2" class="flow" marker-end="url(#arrC)"/>
-  <path d="M272 288 H392" fill="none" stroke="#F97316" stroke-width="2" class="flow" marker-end="url(#arrO)"/>
-  <path d="M272 348 C320 348 336 324 392 312" fill="none" stroke="#22D3EE" stroke-width="2" class="flow" marker-end="url(#arrC)"/>
-  <g>
-    <rect x="282" y="204" width="92" height="22" rx="11" fill="#0B1220" stroke="#22D3EE" stroke-width="1.5"/>
-    <text x="328" y="219" text-anchor="middle" class="t" font-size="11.5" font-weight="600" fill="#67E8F9">Bearer Auth</text>
-  </g>
-  <text x="300" y="352" class="t lbl" font-style="italic">Cached JSON</text>
+  <!-- ================= BOTTOM LANE: SELF-HOSTED RX2-TAP API ================= -->
+  <rect x="28" y="152" width="864" height="222" rx="14" fill="var(--lane-new-bg)" stroke="var(--lane-new-stroke)" stroke-width="1.5"/>
+  <ellipse cx="458" cy="276" rx="160" ry="96" fill="url(#coreHalo)"/>
 
-  <!-- service card -->
-  <g>
-    <rect x="400" y="200" width="232" height="160" rx="16" fill="url(#card)" stroke="#22D3EE" stroke-width="2"/>
-    <circle cx="436" cy="234" r="15" fill="#F97316"/>
-    <path d="M426 234 H433 L437 226 L443 242 L446 234 H452" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="460" y="241" class="t" font-size="23" font-weight="800" fill="#FFFFFF">rx2-tap</text>
-    <g>
-      <rect x="562" y="219" width="56" height="24" rx="12" fill="none" stroke="#F97316" stroke-width="1.5"/>
-      <text x="590" y="235" text-anchor="middle" class="t" font-size="12" font-weight="700" fill="#FB923C">RUST</text>
-    </g>
-    <text x="420" y="266" class="t bs mono" font-size="12.5">LAN Host :8081 · 1.7 MB</text>
-    <line x1="420" y1="278" x2="612" y2="278" stroke="#1E293B" stroke-width="1.5"/>
-    <circle cx="432" cy="298" r="4" fill="#F97316"/>
-    <text x="446" y="303" class="t" font-size="14" fill="#E6EDF7">Single-flight login</text>
-    <circle cx="432" cy="324" r="4" fill="#22D3EE"/>
-    <text x="446" y="329" class="t" font-size="14" fill="#E6EDF7">In-memory cache</text>
-    <circle cx="432" cy="350" r="4" fill="#34D399"/>
-    <text x="446" y="355" class="t mono" font-size="12.5" fill="#E6EDF7">POST /restart?confirm=true</text>
-  </g>
+  <circle cx="48" cy="174" r="5" fill="var(--green)" class="pulse-live"/>
+  <text x="61" y="178" class="font-sans" font-size="11" font-weight="700" letter-spacing="0.08em" fill="var(--cyan)">SELF-HOSTED API · RX2-TAP (RECOMMENDED)</text>
+  <text x="874" y="178" text-anchor="end" class="font-sans" font-size="11" font-weight="600" fill="var(--text-sub)">REST JSON · Cached · Single-flight auth · No WebUI needed</text>
 
-  <!-- service -> router flows -->
-  <path d="M640 248 H708" fill="none" stroke="#F97316" stroke-width="2" class="flow" marker-end="url(#arrO)"/>
-  <text x="674" y="236" text-anchor="middle" class="t mono" font-size="10.5" font-weight="700" fill="#FB923C">MD5</text>
-  <path d="M640 316 H708" fill="none" stroke="#F97316" stroke-width="2" class="flow" marker-end="url(#arrO)"/>
-  <text x="674" y="304" text-anchor="middle" class="t mono" font-size="10.5" font-weight="700" fill="#FB923C">AES</text>
-  <text x="674" y="332" text-anchor="middle" class="t lbl" font-size="10">poll 5s</text>
+  <!-- Column 1: Client apps -->
+  <rect x="52" y="200" width="190" height="44" rx="10" fill="var(--card-bg)" stroke="var(--card-stroke)" stroke-width="1.2"/>
+  <circle cx="71" cy="222" r="4" fill="var(--cyan)"/>
+  <text x="83" y="219" class="font-sans" font-size="12.5" font-weight="600" fill="var(--text-main)">Home Assistant</text>
+  <text x="83" y="234" class="font-sans" font-size="10" fill="var(--text-muted)">Sensors &amp; reboot button</text>
 
-  <!-- router card -->
-  <g>
-    <rect x="708" y="200" width="176" height="160" rx="16" fill="url(#card)" stroke="#334155" stroke-width="1.5"/>
-    <g fill="none" stroke-linecap="round">
-      <path d="M776 246 A36 36 0 0 1 840 246" stroke="#0E7490" stroke-width="6"/>
-      <path d="M788 256 A22 22 0 0 1 828 256" stroke="#22D3EE" stroke-width="6"/>
-    </g>
-    <circle cx="808" cy="263" r="5" fill="#22D3EE"/>
-    <rect x="770" y="268" width="76" height="12" rx="6" fill="#1E293B"/>
-    <circle cx="786" cy="274" r="2.6" fill="#22D3EE"/>
-    <circle cx="798" cy="274" r="2.6" fill="#38BDF8"/>
-    <circle cx="810" cy="274" r="2.6" fill="#F97316"/>
-    <text x="796" y="302" text-anchor="middle" class="t" font-size="15" font-weight="700" fill="#E6EDF7">Tenda RX2 Pro</text>
-    <text x="796" y="320" text-anchor="middle" class="t bs" font-size="12">Stock Firmware</text>
-    <g>
-      <rect x="730" y="330" width="132" height="22" rx="11" fill="#0B1220" stroke="#22D3EE" stroke-width="1.5"/>
-      <text x="796" y="345" text-anchor="middle" class="t mono" font-size="11" fill="#67E8F9">http://192.168.0.1</text>
-    </g>
-  </g>
-  <text x="796" y="368" text-anchor="middle" class="t lbl" font-size="11.5">No OpenWrt · No flash</text>
+  <rect x="52" y="254" width="190" height="44" rx="10" fill="var(--card-bg)" stroke="var(--card-stroke)" stroke-width="1.2"/>
+  <circle cx="71" cy="276" r="4" fill="var(--orange)"/>
+  <text x="83" y="273" class="font-sans" font-size="12.5" font-weight="600" fill="var(--text-main)">Scripts / curl / Cron</text>
+  <text x="83" y="288" class="font-mono" font-size="10" fill="var(--text-muted)">GET /clients · /restart</text>
+
+  <rect x="52" y="308" width="190" height="44" rx="10" fill="var(--card-bg)" stroke="var(--card-stroke)" stroke-width="1.2"/>
+  <circle cx="71" cy="330" r="4" fill="var(--green)"/>
+  <text x="83" y="327" class="font-sans" font-size="12.5" font-weight="600" fill="var(--text-main)">Dashboards &amp; Bots</text>
+  <text x="83" y="342" class="font-sans" font-size="10" fill="var(--text-muted)">LAN speeds &amp; Wi-Fi list</text>
+
+  <!-- Connectors: Clients -> rx2-tap -->
+  <path d="M 242 222 C 284 222, 294 260, 342 260" fill="none" stroke="var(--cyan)" stroke-opacity="0.55" stroke-width="1.8" class="flow-right"/>
+  <line x1="242" y1="276" x2="340" y2="276" stroke="var(--cyan)" stroke-width="2" class="flow-right" marker-end="url(#arrowCyan)"/>
+  <path d="M 242 330 C 284 330, 294 292, 342 292" fill="none" stroke="var(--cyan)" stroke-opacity="0.55" stroke-width="1.8" class="flow-right"/>
+
+  <!-- Animated packets on Client -> rx2-tap -->
+  <circle cx="242" cy="276" r="4" fill="var(--cyan)" class="packet-app"/>
+  <circle cx="242" cy="276" r="3.5" fill="var(--orange)" class="packet-app-2"/>
+
+  <!-- Connector labels (left) -->
+  <rect x="255" y="206" width="76" height="17" rx="8.5" fill="var(--pill-bg)" stroke="var(--cyan)" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="293" y="217.5" text-anchor="middle" class="font-mono" font-size="9" font-weight="600" fill="var(--cyan)">Bearer Auth</text>
+  <text x="293" y="342" text-anchor="middle" class="font-mono" font-size="9.5" fill="var(--text-muted)">Cached JSON</text>
+
+  <!-- Column 2: rx2-tap Service Core -->
+  <rect x="346" y="198" width="224" height="156" rx="14" fill="var(--core-bg)" stroke="var(--core-stroke)" stroke-width="2"/>
+
+  <!-- Core mini header -->
+  <circle cx="370" cy="222" r="10" fill="url(#badgeOrange)"/>
+  <path d="M 364 222 L 367 222 L 369 217 L 372 227 L 374 222 L 377 222" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="387" y="227" class="font-sans" font-size="16" font-weight="800" fill="var(--text-main)">rx2-tap</text>
+  <rect x="498" y="211" width="56" height="20" rx="10" fill="var(--pill-bg)" stroke="var(--orange)" stroke-opacity="0.7" stroke-width="1"/>
+  <text x="526" y="224.5" text-anchor="middle" class="font-mono" font-size="9.5" font-weight="700" fill="var(--orange)">RUST</text>
+
+  <text x="360" y="245" class="font-mono" font-size="10" fill="var(--text-muted)">LAN Host :8081 · 1.7 MB musl</text>
+
+  <!-- Core internal chips -->
+  <rect x="360" y="256" width="196" height="26" rx="7" fill="var(--chip-bg)" stroke="var(--chip-stroke)" stroke-width="1"/>
+  <circle cx="373" cy="269" r="3" fill="var(--orange)"/>
+  <text x="382" y="272.5" class="font-sans" font-size="10.5" font-weight="500" fill="var(--text-main)">Single-flight login + backoff</text>
+
+  <rect x="360" y="287" width="196" height="26" rx="7" fill="var(--chip-bg)" stroke="var(--chip-stroke)" stroke-width="1"/>
+  <circle cx="373" cy="300" r="3" fill="var(--cyan)"/>
+  <text x="382" y="303.5" class="font-sans" font-size="10.5" font-weight="500" fill="var(--text-main)">In-memory cache (poll 1–15s)</text>
+
+  <rect x="360" y="318" width="196" height="26" rx="7" fill="var(--chip-bg)" stroke="var(--chip-stroke)" stroke-width="1"/>
+  <circle cx="373" cy="331" r="3" fill="var(--green)"/>
+  <text x="382" y="334.5" class="font-mono" font-size="9.7" font-weight="500" fill="var(--text-main)">POST /restart?confirm=true</text>
+
+  <!-- Connectors: rx2-tap <-> Tenda RX2 Pro -->
+  <line x1="570" y1="254" x2="676" y2="254" stroke="var(--orange)" stroke-width="2" class="flow-right" marker-end="url(#arrowOrange)"/>
+  <text x="626" y="242" text-anchor="middle" class="font-mono" font-size="9.5" font-weight="600" fill="var(--orange)">MD5 + Cookie</text>
+
+  <line x1="576" y1="298" x2="682" y2="298" stroke="var(--cyan)" stroke-width="2" class="flow-left" marker-start="url(#arrowCyan)"/>
+  <text x="626" y="316" text-anchor="middle" class="font-mono" font-size="9.5" font-weight="600" fill="var(--cyan)">AES-128-CBC</text>
+  <text x="626" y="331" text-anchor="middle" class="font-sans" font-size="9.5" fill="var(--text-muted)">deviceList · every 5s</text>
+
+  <!-- Animated packets on rx2-tap <-> Router -->
+  <circle cx="570" cy="254" r="4" fill="var(--orange)" class="packet-login"/>
+  <circle cx="570" cy="298" r="4" fill="var(--cyan)" class="packet-data"/>
+
+  <!-- Column 3: Tenda RX2 Pro Router -->
+  <rect x="682" y="200" width="188" height="152" rx="14" fill="var(--card-bg)" stroke="var(--card-stroke)" stroke-width="1.5"/>
+
+  <!-- Mini router glyph inside card -->
+  <line x1="752" y1="242" x2="746" y2="224" stroke="var(--text-muted)" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="800" y1="242" x2="806" y2="224" stroke="var(--text-muted)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 761 228 A 21 21 0 0 1 791 228" fill="none" stroke="var(--cyan)" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 767 234 A 13 13 0 0 1 785 234" fill="none" stroke="var(--cyan)" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="742" y="242" width="68" height="18" rx="5" fill="var(--pill-bg)" stroke="var(--text-sub)" stroke-width="1.6"/>
+  <circle cx="753" cy="251" r="2.2" fill="var(--cyan)"/>
+  <circle cx="762" cy="251" r="2.2" fill="var(--green)"/>
+  <circle cx="771" cy="251" r="2.2" fill="var(--orange)"/>
+
+  <text x="776" y="283" text-anchor="middle" class="font-sans" font-size="14" font-weight="700" fill="var(--text-main)">Tenda RX2 Pro</text>
+  <text x="776" y="299" text-anchor="middle" class="font-sans" font-size="10.5" fill="var(--text-sub)">Stock Firmware</text>
+  <rect x="716" y="309" width="120" height="20" rx="10" fill="var(--pill-bg)" stroke="var(--card-stroke)" stroke-width="1"/>
+  <text x="776" y="322.5" text-anchor="middle" class="font-mono" font-size="10" fill="var(--cyan)">http://192.168.0.1</text>
+  <text x="776" y="342" text-anchor="middle" class="font-sans" font-size="9.5" fill="var(--text-muted)">No OpenWrt · No flash</text>
 </svg>
