@@ -1,40 +1,88 @@
-# rx2-tap
+<p align="center">
+  <img src="assets/icon.svg" alt="rx2-tap logo" width="108" height="108" />
+</p>
+
+<h1 align="center">rx2-tap</h1>
+
+<p align="center">
+  <strong>Tiny, self-hosted HTTP API for stock Tenda RX2 Pro routers.</strong><br/>
+  Query connected devices, hostnames, speeds, Wi-Fi clients, and trigger guarded restarts — no custom firmware, no OpenWrt, no router mods.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ARES3940/rx2-tap/releases/latest"><img src="https://img.shields.io/github/v/release/ARES3940/rx2-tap?style=flat-square&color=f97316" alt="Latest release" /></a>
+  <a href="https://github.com/ARES3940/rx2-tap/actions/workflows/ci.yml"><img src="https://github.com/ARES3940/rx2-tap/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Rust-Axum%20%2B%20Tokio-0f172a?style=flat-square&logo=rust" alt="Rust Axum Tokio" />
+  <img src="https://img.shields.io/badge/Arch-aarch64%20%7C%20x86__64%20musl-0891b2?style=flat-square" alt="Architectures" />
+  <img src="https://img.shields.io/badge/Binary-1.7%20MB%20static-22c55e?style=flat-square" alt="Binary size" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#api-reference">API</a> ·
+  <a href="#configuration">Config</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
 Local HTTP API for stock Tenda RX2 Pro routers: devices, hostnames, per-device speeds, Wi-Fi clients and restart — tiny Rust service for your home LAN.
 
-Unofficial project. Not affiliated with Tenda. Uses only the router's stock WebUI protocol — **no custom firmware, no OpenWrt, no router modification required**.
+> [!NOTE]
+> Unofficial project. Not affiliated with Tenda. Uses only the router's stock WebUI protocol — **no custom firmware, no OpenWrt, no router modification required**.
+>
+> Tested live on the **Tenda RX2 Pro** (`RX2_PRO_V16.03.30.27(5842)_cn`, reported as `V16.03.30.27_multi`, Realtek `rtl8197F`). Other Tenda models that share this WebUI (e.g. TX2 Pro) may work, but are **unverified** — the protocol is firmware-specific and may differ.
 
-Tested live on the **Tenda RX2 Pro** (`RX2_PRO_V16.03.30.27(5842)_cn`, reported as `V16.03.30.27_multi`, Realtek rtl8197F). Other Tenda models that share this WebUI (e.g. TX2 Pro) may work, but are **unverified** — the protocol is firmware-specific and may differ.
+## Why rx2-tap?
 
-## Features
-
-| Feature | Endpoint |
-|---|---|
-| Router restart (guarded) | `POST /restart?confirm=true` |
-| Hostname lookup for every device | `GET /clients` (`hostname`, `ip`, `mac`) |
-| Current uplink/downlink per device | `GET /clients` (`up_bps`/`down_bps`, plus raw KB/s) |
-| Wi-Fi client list | `GET /wifi/clients` (2.4G/5G vs wired) |
-| WAN totals | `GET /stats/wan` (sum of per-device values) |
-| Health check | `GET /health` (public) |
-
-Speed caveat, stated up front: the firmware reports `upSpeed`/`downSpeed` in KB/s and refreshes them in bursts of roughly 15–20 seconds. Values hold between refreshes — this is last-sampled rate, not true 1-second instantaneous throughput. Polling faster than ~15 s does not produce smoother data.
+| Footprint | Runtime | Compatibility | Safety |
+|---|---|---|---|
+| `1.70 MB` (aarch64) / `1.87 MB` (x86_64), ~1.7 MB idle RSS | Single static musl binary, **0 runtime dependencies** | Stock Tenda **RX2 Pro** (`V16.03.30.27`) — no OpenWrt | Guarded restart, Bearer auth, Wi-Fi passwords never exposed |
 
 ## How it works
 
-```text
-your apps / scripts                 this service                  Tenda RX2 Pro (stock)
-        |                               |                                 |
-        |  GET /clients (Bearer token)  |                                 |
-        |------------------------------>|                                 |
-        |                               |  login (MD5) + session cookie   |
-        |                               |-------------------------------->|
-        |                               |  GET deviceList (AES-128-CBC)   |
-        |                               |-------------------------------->|
-        |         cached JSON           |  poll every RX2_POLL_S (def. 5s)|
-        |<------------------------------|                                 |
-```
+<p align="center">
+  <img src="assets/architecture.svg" alt="rx2-tap architecture: manual WebUI clicks versus the self-hosted rx2-tap API polling your stock Tenda RX2 Pro" width="100%" />
+</p>
+
+| | Tenda WebUI (manual) | `rx2-tap` (self-hosted API) |
+|---|---|---|
+| Access | Browser clicks only | Standard REST + JSON (`curl`, Home Assistant, scripts) |
+| Auth | Re-login via WebUI form | Bearer token (`RX2_API_TOKEN`) |
+| Load on router | Every open tab hits the router | Single background poller + in-memory cache |
+| Concurrent requests | Risks login throttle | Single-flight re-auth with backoff |
+| Router restart | Click through menus | `POST /restart?confirm=true` |
 
 The service logs in once, polls the client list in the background, caches it, and serves API clients from cache. Your scripts never hammer the router directly, and concurrent API calls never stampede the router login (single-flight re-authentication with backoff when the router throttles logins).
+
+<details>
+<summary><strong>Protocol sequence (Mermaid)</strong></summary>
+
+```mermaid
+sequenceDiagram
+  participant App as Your App / Script
+  participant API as rx2-tap (LAN Host)
+  participant Router as Tenda RX2 Pro (Stock)
+
+  loop Every RX2_POLL_S (default 5s)
+    Note over API,Router: Single-flight login with backoff
+    API->>Router: MD5 login + session cookie
+    API->>Router: GET deviceList (AES-128-CBC)
+    Router-->>API: Encrypted client snapshot
+    API->>API: Decrypt & update in-memory cache
+  end
+
+  App->>API: GET /clients (Authorization: Bearer)
+  API-->>App: Instant cached JSON
+
+  App->>API: POST /restart?confirm=true (Bearer)
+  API->>Router: Authenticated reboot command
+  Router-->>API: Reboot accepted
+  API-->>App: 200 OK
+```
+
+</details>
 
 ## Prerequisites
 
@@ -42,7 +90,23 @@ The service logs in once, polls the client list in the background, caches it, an
 - A small always-on Linux host on the **same LAN** as the router: Raspberry Pi, Armbian SBC, mini-PC, VM, or similar (systemd-based for the recommended install). Arch: `aarch64` or `x86_64`.
 - Nothing else. Binaries are static (musl), no Python/Rust/OpenSSL needed at runtime.
 
-## Quick start — binary install (recommended)
+## Features
+
+| Feature | Endpoint | Auth |
+|---|---|---|
+| Router restart (guarded) | `POST /restart?confirm=true` | Bearer |
+| Hostname lookup for every device | `GET /clients` (`hostname`, `ip`, `mac`) | Bearer |
+| Current uplink/downlink per device | `GET /clients` (`up_bps`/`down_bps`, plus raw KB/s) | Bearer |
+| Wi-Fi client list | `GET /wifi/clients` (2.4G/5G vs wired) | Bearer |
+| WAN totals | `GET /stats/wan` (sum of per-device values) | Bearer |
+| Health check | `GET /health` | Public |
+
+> [!NOTE]
+> **Speed caveat:** the firmware reports `upSpeed`/`downSpeed` in KB/s and refreshes them in bursts of roughly 15–20 seconds. Values hold between refreshes — this is last-sampled rate, not true 1-second instantaneous throughput. Polling faster than ~15 s does not produce smoother data.
+
+## Quick start
+
+### Binary install (recommended)
 
 1. Download `rx2-tap-host.zip` from the [latest release](https://github.com/ARES3940/rx2-tap/releases), copy it to the host, and unpack:
 
@@ -80,7 +144,8 @@ The service logs in once, polls the client list in the background, caches it, an
    curl -H "Authorization: Bearer <your-token>" http://127.0.0.1:8081/clients
    ```
 
-## Quick start — build from source
+<details>
+<summary><strong>Build from source & cross-compile</strong></summary>
 
 ```bash
 git clone https://github.com/ARES3940/rx2-tap.git
@@ -99,7 +164,36 @@ cargo zigbuild --release --target x86_64-unknown-linux-musl
 cargo zigbuild --release --target aarch64-unknown-linux-musl
 ```
 
-Legacy Python implementation (pure stdlib, no toolchain) lives in [`legacy/python/`](legacy/python/README.md): `cd legacy/python && RX2_PASS=… python3 -m rx2api.server`.
+</details>
+
+<details>
+<summary><strong>Legacy Python implementation</strong></summary>
+
+Pure stdlib, no toolchain needed — see [`legacy/python/`](legacy/python/README.md):
+
+```bash
+cd legacy/python
+RX2_PASS='…' RX2_API_TOKEN='…' python3 -m rx2api.server
+```
+
+</details>
+
+<details>
+<summary><strong>Updating, uninstalling & logs</strong></summary>
+
+Update: download the new release zip, then
+
+```bash
+sudo systemctl stop rx2api
+sudo sh install.sh        # existing /etc/rx2api.env is kept
+sudo systemctl start rx2api
+```
+
+Uninstall: `sudo systemctl disable --now rx2api`, remove `/etc/systemd/system/rx2api.service` and `/opt/rx2api/`, then delete `/etc/rx2api.env` (contains secrets) and optionally `sudo userdel rx2api`.
+
+Logs: `journalctl -u rx2api -f`.
+
+</details>
 
 ## Configuration
 
@@ -128,7 +222,15 @@ curl -H "Authorization: Bearer $TOKEN" $HOST/stats/wan
 curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/restart?confirm=true"  # reboots the router!
 ```
 
-Example `GET /clients` response (trimmed):
+> [!WARNING]
+> `POST /restart?confirm=true` **reboots the router** — every connected device drops for ~1–2 minutes. The `confirm=true` parameter and a valid Bearer token are both required; without them the service returns `400`/`401` and sends nothing.
+
+Status codes: `401` missing/wrong token · `400` restart without `?confirm=true` · `404` unknown client/route · `502` router error on restart.
+
+Per-device fields also include `up_limit`/`down_limit`, `control_en`, and `access_en`. Only **online** clients are exposed. `up_bps = upSpeed(KB/s) × 8000`.
+
+<details>
+<summary><strong>Example <code>GET /clients</code> response</strong></summary>
 
 ```json
 {
@@ -153,31 +255,18 @@ Example `GET /clients` response (trimmed):
 }
 ```
 
-Status codes: `401` missing/wrong token · `400` restart without `?confirm=true` · `404` unknown client/route · `502` router error on restart.
+</details>
 
-Per-device fields also include `up_limit`/`down_limit`, `control_en`, and `access_en`. Only **online** clients are exposed. `up_bps = upSpeed(KB/s) × 8000`.
+## Security
 
-## Updating & uninstalling
+> [!CAUTION]
+> Traffic is **plaintext HTTP** on your LAN (router↔service and service↔clients). Anyone on the LAN who can sniff traffic can steal the token, and anyone with the token can restart your router. **Never port-forward this service to the internet** — bind `0.0.0.0` on a trusted LAN/VLAN only.
 
-Update: download the new release zip, then
-
-```bash
-sudo systemctl stop rx2api
-sudo sh install.sh        # existing /etc/rx2api.env is kept
-sudo systemctl start rx2api
-```
-
-Uninstall: `sudo systemctl disable --now rx2api`, remove `/etc/systemd/system/rx2api.service` and `/opt/rx2api/`, then delete `/etc/rx2api.env` (contains secrets) and optionally `sudo userdel rx2api`.
-
-Logs: `journalctl -u rx2api -f`.
-
-## Security — read this
-
-- Traffic is **plaintext HTTP** on your LAN (router↔service and service↔clients). Anyone on the LAN who can sniff traffic can steal the token, and anyone with the token can restart your router. Treat the token like the router password.
-- Only bind `0.0.0.0` on a **trusted LAN/VLAN**. **Never port-forward this service to the internet.** A non-loopback bind without a token is refused at startup.
+- Only bind `0.0.0.0` on a **trusted LAN/VLAN**. A non-loopback bind without a token is refused at startup.
 - Keep `/etc/rx2api.env` mode `600`. Rotate tokens with `openssl rand -hex 32` + `sudo systemctl restart rx2api`.
 - Wi-Fi passwords stored on the router (`wifiBasicCfg`) are **intentionally never exposed** by this API.
 - Never paste `RX2_PASS` or `RX2_API_TOKEN` values into issues, logs, or screenshots.
+- Treat the token like the router password.
 
 ## Troubleshooting
 
@@ -189,7 +278,7 @@ Logs: `journalctl -u rx2api -f`.
 | `clients: 0` / stale data | Router unreachable: check `RX2_BASE` IP, host is on same LAN, router WebUI loads in browser. Check `journalctl -u rx2api`. |
 | Speeds stay `0` or jump every ~15–20 s | Normal firmware burst refresh (see caveat above). |
 | `FATAL: HTTPS URLs are not supported` | `RX2_BASE` starts with `https://`. This build is HTTP-only — use `http://`. |
-| Service fails to start | `journalctl -u rx2api -n 50`; check env file permissions (600) and that port 8081 is free (`ss -ltnp | grep 8081`). |
+| Service fails to start | `journalctl -u rx2api -n 50`; check env file permissions (600) and that port 8081 is free (`ss -ltnp \| grep 8081`). |
 | `Unsupported arch` in installer | Use the matching release binary for `uname -m` (aarch64/x86_64), or build from source. |
 
 ## Limitations
@@ -201,9 +290,10 @@ Logs: `journalctl -u rx2api -f`.
 
 Full protocol catalog with evidence grades: [`docs/endpoints.md`](docs/endpoints.md).
 
-## Project layout
+## Project layout & development
 
 ```text
+assets/          icon.svg · architecture.svg · social-preview.png
 rx2api-rs/       Rust service (Axum + tokio current_thread, HTTP-only reqwest, musl static)
   src/           main.rs · config.rs · client.rs · crypto.rs · poller.rs · api.rs · models.rs
   tests/         mock-router integration tests (restart is mock-only — never the real router)
@@ -212,8 +302,6 @@ legacy/python/   original Python implementation (parity reference, stdlib only)
 docs/            endpoints.md — live-proven protocol catalog
 ```
 
-## Development
-
 ```bash
 cd rx2api-rs
 cargo test                                      # crypto vectors + mock-router tests
@@ -221,9 +309,14 @@ cargo clippy --all-targets -- -D warnings
 cargo zigbuild --release --target aarch64-unknown-linux-musl
 ```
 
-Safety rule for contributors: **never test `POST /restart` against a real router.** Restart behavior is covered against a local mock router only.
+> [!CAUTION]
+> Safety rule for contributors: **never test `POST /restart` against a real router.** Restart behavior is covered against a local mock router only.
 
 Release binary sizes: aarch64-musl 1.70 MB, x86_64-musl 1.87 MB (stripped). Idle RSS ~1.7 MB (x86_64 musl), single thread.
+
+## Acknowledgements
+
+Protocol discovery and evidence review were assisted by the `rea` agent (REVERSE-engineering analysis), corroborated with live read-only probes against stock firmware. Original source recovery is not claimed.
 
 ## License
 
